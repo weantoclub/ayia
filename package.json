@@ -1,0 +1,16 @@
+{
+  "name": "ayia-legacy-corpus",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Baseline governance and inventory tooling for the 2026 legacy Markdown corpus",
+  "scripts": {
+    "inventory:scan": "node scripts/inventory/cli.mjs scan",
+    "inventory:check": "node scripts/inventory/cli.mjs check",
+    "inventory:summary": "node scripts/inventory/cli.mjs summary",
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
