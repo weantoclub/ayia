@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ayia.local/schemas/content.schema.json",
+  "title": "Ayia Article Front Matter",
+  "description": "M3 metadata contract for canonical content/<year>/<theme>/<source-group>/<slug>.md articles",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "source",
+    "theme",
+    "published_at",
+    "risk_notice",
+    "status",
+    "checksum"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Human-readable article title (legacy topic)",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "source": {
+      "type": "string",
+      "description": "Original source label extracted from the legacy filename",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "theme": {
+      "type": "string",
+      "description": "Deterministic theme taxonomy id from scripts/migrate-content/core.mjs",
+      "enum": ["plan", "odds", "platform", "fast3", "analysis", "other"]
+    },
+    "published_at": {
+      "type": "string",
+      "description": "Calendar publication date in ISO-8601 YYYY-MM-DD form (real calendar date)",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "risk_notice": {
+      "type": "string",
+      "description": "Gambling / promotional risk warning displayed with the archived article",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "status": {
+      "type": "string",
+      "description": "Editorial lifecycle state of the article",
+      "enum": ["archived", "review", "approved", "rejected"]
+    },
+    "checksum": {
+      "type": "string",
+      "description": "Lowercase SHA-256 of the article body (without front matter)",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}
