@@ -1,0 +1,12 @@
+# M5 CLI defaults for local development and CI.
+# Flat dotted keys in the supported YAML subset: `key: value`.
+schema_version: "5.0.0"
+milestone: "M5"
+default_command: "report"
+
+defaults.root: "."
+defaults.report_dir: "reports"
+defaults.schema: "config/content.schema.json"
+defaults.redirects: "config/path-redirects.json"
+defaults.manifest: "config/content-manifest.json"
+defaults.index: "reports/content-index.json"
