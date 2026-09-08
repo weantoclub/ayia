@@ -10,3 +10,14 @@ defaults.schema: "config/content.schema.json"
 defaults.redirects: "config/path-redirects.json"
 defaults.manifest: "config/content-manifest.json"
 defaults.index: "reports/content-index.json"
+
+strict.max_errors: "0"
+strict.fail_on_warnings: "true"
+
+report.filename: "cli-report.json"
+report.markdown_filename: "cli-report.md"
+report.index_filename: "content-index.json"
+report.index_markdown_filename: "content-index.md"
+
+ci.report_filename: "ci-report.json"
+ci.strict: "true"
