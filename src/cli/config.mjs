@@ -80,3 +80,21 @@ export function configBoolean(config, key, fallback = false) {
   if (typeof value === 'boolean') return value;
   return /^(true|1|yes|on)$/iu.test(String(value));
 }
+
+export function configInteger(config, key, fallback = 0) {
+  const value = config?.[key];
+  if (value === undefined || value === '') return fallback;
+  const n = Number(value);
+  return Number.isInteger(n) ? n : fallback;
+}
+
+/** Resolve a config path relative to root unless already absolute. */
+export function resolveConfiguredPath(root, configuredPath, fallback) {
+  const value = String(configuredPath || fallback || '').replace(/\\/gu, '/');
+  if (!value) return '';
+  return /^([a-zA-Z]:)?\//u.test(value) ? value : `${String(root).replace(/\\/gu, '/').replace(/\/+$/u, '')}/${value}`;
+}
+
+export function configPath(root) {
+  return resolveConfiguredPath(root, DEFAULT_CONFIG_PATH);
+}
