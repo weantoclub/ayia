@@ -40,3 +40,75 @@ export function normalizeOptionName(name) {
  * Parse CLI argv into positional command + typed options.
  * @returns {{command:string|null, options:object, extra:string[], errors:string[]}}
  */
+export function parseCliArgs(argv = [], specs = OPTION_SPECS) {
+  const options = {};
+  const positional = [];
+  const errors = [];
+  const args = Array.from(argv || []);
+
+  for (let i = 0; i < args.length; i++) {
+    const token = String(args[i]);
+    if (token === '--') {
+      positional.push(...args.slice(i + 1));
+      break;
+    }
+    if (token.startsWith('-') && token.length > 1) {
+      const eq = token.indexOf('=');
+      const rawName = eq === -1 ? token : token.slice(0, eq);
+      const inlineValue = eq === -1 ? undefined : token.slice(eq + 1);
+      const name = SHORT_ALIASES[rawName] || normalizeOptionName(rawName);
+      const spec = Object.prototype.hasOwnProperty.call(specs, name) ? specs[name] : null;
+      if (!spec) {
+        errors.push(`Unknown option "${rawName}"`);
+        continue;
+      }
+      if (spec.type === 'boolean') {
+        if (inlineValue !== undefined && !/^(true|false|1|0)$/iu.test(inlineValue)) {
+          errors.push(`Option "--${name}" expects true or false, got "${inlineValue}"`);
+          continue;
+        }
+        options[name] = inlineValue === undefined ? true : /^(true|1)$/iu.test(inlineValue);
+        continue;
+      }
+      let value = inlineValue;
+      if (value === undefined) {
+        if (i + 1 >= args.length || String(args[i + 1]).startsWith('-')) {
+          errors.push(`Option "--${name}" requires a value`);
+          continue;
+        }
+        value = String(args[++i]);
+      }
+      if (value === '') {
+        errors.push(`Option "--${name}" requires a non-empty value`);
+        continue;
+      }
+      if (spec.type === 'integer') {
+        if (!/^-?\d+$/u.test(value)) {
+          errors.push(`Option "--${name}" expects an integer, got "${value}"`);
+          continue;
+        }
+        const parsed = Number(value);
+        if (spec.min != null && parsed < spec.min) {
+          errors.push(`Option "--${name}" must be >= ${spec.min}, got ${parsed}`);
+          continue;
+        }
+        options[name] = parsed;
+      } else {
+        if (Array.isArray(spec.choices) && !spec.choices.includes(value)) {
+          errors.push(`Option "--${name}" must be one of: ${spec.choices.join(', ')}`);
+          continue;
+        }
+        options[name] = value;
+      }
+      continue;
+    }
+    positional.push(token);
+  }
+
+  return {
+    command: positional[0] || null,
+    options,
+    extra: positional.slice(1),
+    errors,
+  };
+}
