@@ -32,3 +32,25 @@ export const DEFAULT_CLI_CONFIG = Object.freeze({
 });
 
 /** Parse flat YAML text into a string-valued configuration map. */
+export function parseCliConfig(text) {
+  const config = {};
+  const lines = String(text ?? '').split(/\r?\n/u);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].replace(/^\uFEFF/u, '');
+    const stripped = line.replace(/\s+#.*$/u, '').trim();
+    if (!stripped || stripped.startsWith('#')) continue;
+    const match = /^([A-Za-z0-9_.-]+)\s*:\s*(.*)$/u.exec(stripped);
+    if (!match) {
+      throw new Error(`Invalid CLI config line ${i + 1}: ${line.trim()}`);
+    }
+    const [, key, raw] = match;
+    let value = raw.trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    config[key] = value;
+  }
+  return config;
+}
+
+/** Load CLI config with defaults applied; ENOENT falls back to defaults. */
