@@ -152,7 +152,9 @@ export function slugFromPath(relativePath) {
   const normalized = String(relativePath ?? '').replace(/\\/gu, '/');
   const base = normalized.split('/').pop() || '';
   const slug = base.endsWith('.md') ? base.slice(0, -3) : base;
-  return /^[a-z0-9-]+$/u.test(slug) ? slug : null;
+  if (!/[A-Za-z0-9]/u.test(slug)) return null;
+  if (/[\x00-\x1f\x7f<>:"\\|?*]/u.test(slug) || slug === '.' || slug === '..') return null;
+  return slug;
 }
 
 /**
