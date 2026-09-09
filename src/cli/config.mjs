@@ -54,3 +54,29 @@ export function parseCliConfig(text) {
 }
 
 /** Load CLI config with defaults applied; ENOENT falls back to defaults. */
+export function loadCliConfig(path, fs = { readFileSync }) {
+  const reader = typeof fs.readFileSync === 'function' ? fs.readFileSync : readFileSync;
+  let parsed = {};
+  try {
+    parsed = parseCliConfig(reader(path, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      parsed = {};
+    } else {
+      throw error;
+    }
+  }
+  return { ...DEFAULT_CLI_CONFIG, ...parsed };
+}
+
+export function configString(config, key, fallback = '') {
+  const value = config?.[key];
+  return value === undefined || value === '' ? fallback : String(value);
+}
+
+export function configBoolean(config, key, fallback = false) {
+  const value = config?.[key];
+  if (value === undefined || value === '') return fallback;
+  if (typeof value === 'boolean') return value;
+  return /^(true|1|yes|on)$/iu.test(String(value));
+}
