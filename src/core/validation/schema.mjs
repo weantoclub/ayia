@@ -149,7 +149,8 @@ export function validateDocument(document, options = {}) {
 
 /** Extract slug from a canonical content relative path. */
 export function slugFromPath(relativePath) {
-  const base = String(relativePath ?? '').replace(/\\/gu, '/').split('/').pop() || '';
+  const normalized = String(relativePath ?? '').replace(/\\/gu, '/');
+  const base = normalized.split('/').pop() || '';
   const slug = base.endsWith('.md') ? base.slice(0, -3) : base;
   return /^[a-z0-9-]+$/u.test(slug) ? slug : null;
 }
