@@ -112,3 +112,30 @@ export function parseCliArgs(argv = [], specs = OPTION_SPECS) {
     errors,
   };
 }
+
+/** Render help text for the top-level CLI or one command. */
+export function formatUsage(commands, command) {
+  if (command && !commands[command]) {
+    return `Unknown command "${command}".`;
+  }
+  const optionLines = Object.entries(OPTION_SPECS)
+    .map(([name, spec]) => `  --${name.padEnd(14)} ${spec.description}`)
+    .join('\n');
+  if (command) {
+    return `Usage: node src/cli/cli.mjs ${command} [options]\n\n${commands[command].description}\n\nOptions:\n${optionLines}`;
+  }
+  const commandLines = Object.entries(commands)
+    .map(([name, spec]) => `  ${name.padEnd(18)} ${spec.description}`)
+    .join('\n');
+  return [
+    `Ayia content CLI v${CLI_VERSION} (M5)`,
+    '',
+    'Usage: node src/cli/cli.mjs <command> [options]',
+    '',
+    'Commands:',
+    commandLines,
+    '',
+    'Options:',
+    optionLines,
+  ].join('\n');
+}
