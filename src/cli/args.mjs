@@ -27,3 +27,16 @@ export const OPTION_SPECS = Object.freeze({
   help: { type: 'boolean', description: 'Print command usage' },
   version: { type: 'boolean', description: 'Print CLI version' },
 });
+
+export const SHORT_ALIASES = Object.freeze({ '-h': 'help', '-v': 'version', '-n': 'dry-run' });
+
+/** Normalize camelCase / underscore variants onto canonical kebab-case keys. */
+export function normalizeOptionName(name) {
+  const cleaned = String(name ?? '').replace(/^--+/u, '').replace(/_/gu, '-');
+  return cleaned.replace(/([a-z0-9])([A-Z])/gu, '$1-$2').toLowerCase();
+}
+
+/**
+ * Parse CLI argv into positional command + typed options.
+ * @returns {{command:string|null, options:object, extra:string[], errors:string[]}}
+ */
