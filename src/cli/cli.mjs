@@ -92,3 +92,178 @@ function defaultReportName(command, config) {
  * Entry point for every M5 command. `io` allows tests to inject fs, log,
  * error, and env without touching the real console or filesystem.
  */
+export function run(argv = process.argv.slice(2), io = {}) {
+  const log = io.log || ((msg) => console.log(msg));
+  const error = io.error || ((msg) => console.error(msg));
+  let resolved;
+  try {
+    resolved = resolveSettings(argv, io);
+  } catch (err) {
+    error(`CLI configuration error: ${err.message}`);
+    return 2;
+  }
+  const { command, options, extra, errors: argErrors, settings } = resolved;
+
+  if (options.version) {
+    log(`ayia-content-cli v${CLI_VERSION}`);
+    return 0;
+  }
+  if (options.help) {
+    log(formatUsage(COMMANDS, command && COMMANDS[command] ? command : undefined));
+    return 0;
+  }
+  if (argErrors.length > 0) {
+    for (const msg of argErrors) error(`Invalid argument: ${msg}`);
+    error(formatUsage(COMMANDS, command && COMMANDS[command] ? command : undefined));
+    return 2;
+  }
+  const effectiveCommand = command || configString(settings.config, 'default_command', 'report');
+  if (!COMMANDS[effectiveCommand]) {
+    error(`Unknown command "${effectiveCommand}". Expected one of: ${Object.keys(COMMANDS).join(', ')}`);
+    error(formatUsage(COMMANDS));
+    return 2;
+  }
+  if (extra.length > 0) {
+    error(`Unexpected arguments: ${extra.join(' ')}`);
+    return 2;
+  }
+
+  try {
+    const common = {
+      fs: io.fs,
+      root: settings.root,
+      dryRun: settings.dryRun,
+      strict: settings.strict,
+      maxErrors: settings.maxErrors,
+      timestamp: settings.timestamp,
+    };
+    let report;
+    let extraArtifact = null;
+
+    if (effectiveCommand === 'validate') {
+      const result = checkContentValidation(settings.root, {
+        ...common,
+        schemaPath: settings.schemaPath,
+      });
+      report = createReport({
+        command: effectiveCommand,
+        root: settings.root,
+        dryRun: settings.dryRun,
+        strict: settings.strict,
+        maxErrors: settings.maxErrors,
+        timestamp: settings.timestamp,
+        checks: result.checks,
+        errors: result.errors,
+        warnings: result.warnings,
+        summary: result.summary,
+      });
+    } else if (effectiveCommand === 'migrate') {
+      const result = checkMigration(settings.root, {
+        ...common,
+        redirectsPath: settings.redirectsPath,
+        manifestPath: settings.manifestPath,
+        apply: true,
+      });
+      report = createReport({
+        command: effectiveCommand,
+        root: settings.root,
+        dryRun: settings.dryRun,
+        strict: settings.strict,
+        maxErrors: settings.maxErrors,
+        timestamp: settings.timestamp,
+        checks: result.checks,
+        errors: result.errors,
+        warnings: result.warnings,
+        summary: result.summary,
+      });
+    } else if (effectiveCommand === 'index') {
+      const result = checkContentIndex(settings.root, {
+        ...common,
+        check: settings.check,
+        indexPath: settings.indexPath,
+      });
+      report = createReport({
+        command: effectiveCommand,
+        root: settings.root,
+        dryRun: settings.dryRun,
+        strict: settings.strict,
+        maxErrors: settings.maxErrors,
+        timestamp: settings.timestamp,
+        checks: result.checks,
+        errors: result.errors,
+        warnings: result.warnings,
+        summary: result.summary,
+      });
+      if (!settings.dryRun && !settings.check) {
+        extraArtifact = {
+          path: settings.indexPath,
+          content: JSON.stringify(result.index, null, 2) + '\n',
+        };
+        report.summary.indexPath = toPosix(settings.indexPath);
+      }
+    } else if (effectiveCommand === 'fix-frontmatter') {
+      const result = checkFrontMatterFix(settings.root, {
+        ...common,
+        force: settings.force,
+      });
+      report = createReport({
+        command: effectiveCommand,
+        root: settings.root,
+        dryRun: settings.dryRun,
+        strict: settings.strict,
+        maxErrors: settings.maxErrors,
+        timestamp: settings.timestamp,
+        checks: result.checks,
+        errors: result.errors,
+        warnings: result.warnings,
+        summary: result.summary,
+      });
+    } else {
+      const result = buildFullReport(settings.root, {
+        ...common,
+        command: effectiveCommand,
+        schemaPath: settings.schemaPath,
+        redirectsPath: settings.redirectsPath,
+        manifestPath: settings.manifestPath,
+        indexPath: settings.indexPath,
+      });
+      report = result.report;
+    }
+
+    if (!settings.dryRun && !settings.noReport) {
+      const reportPath = options.out
+        ? resolve(String(options.out))
+        : resolve(settings.reportDir, defaultReportName(effectiveCommand, settings.config));
+      writeReport(report, reportPath, io.fs || {});
+      report.summary.reportPath = toPosix(reportPath);
+      if (extraArtifact) {
+        writeTextFile(extraArtifact.content, extraArtifact.path, io.fs || {});
+      }
+      const markdownName = effectiveCommand === 'index'
+        ? configString(settings.config, 'report.index_markdown_filename', 'content-index.md')
+        : configString(settings.config, 'report.markdown_filename', 'cli-report.md');
+      if (settings.format === 'markdown') {
+        writeTextFile(renderReportMarkdown(report), resolve(settings.reportDir, markdownName), io.fs || {});
+      }
+    }
+
+    if (settings.format === 'json') {
+      log(JSON.stringify(report, null, 2));
+    } else if (options.format === 'markdown') {
+      log(renderReportMarkdown(report));
+    } else if (!settings.quiet) {
+      log(formatReportText(report));
+      for (const err of report.errors.slice(0, 20)) {
+        error(`  ! ${err.path ? `${err.path}: ` : ''}${err.code} ${err.message}`);
+      }
+      if (report.errors.length > 20) error(`  ... and ${report.errors.length - 20} more errors`);
+      for (const warn of report.warnings.slice(0, 10)) {
+        error(`  ~ ${warn.path ? `${warn.path}: ` : ''}${warn.code} ${warn.message}`);
+      }
+    }
+    return exitCodeForStatus(report.status);
+  } catch (err) {
+    error(`${effectiveCommand} failed: ${err.message}`);
+    return 1;
+  }
+}
