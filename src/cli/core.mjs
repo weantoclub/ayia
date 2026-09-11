@@ -74,3 +74,79 @@ export function collectLegacyDocuments(root, fs = getFs()) {
     throw error;
   }
 }
+
+/** Schema + slug validation across the canonical corpus. */
+export function checkContentValidation(root, options = {}) {
+  const fs = getFs(options);
+  const schemaPath = options.schemaPath || resolve(String(root), 'config/content.schema.json');
+  const schema = options.schema || loadSchema(schemaPath, fs);
+  const documents = collectContentDocuments(root, fs);
+  const legacy = collectLegacyDocuments(root, fs);
+  const result = validateCorpus(documents.map(({ path, document }) => ({ path, document })), { schema });
+  const warnings = legacy.map((name) => ({
+    code: 'LEGACY_FILE_REMAINING',
+    path: name,
+    message: `Legacy root Markdown file not migrated: ${name}`,
+  }));
+  const checks = [
+    { name: 'schema-loaded', ok: true, details: { version: VALIDATION_SCHEMA_VERSION } },
+    { name: 'corpus-scanned', ok: true, details: { documents: documents.length } },
+    { name: 'frontmatter-schema', ok: result.summary.errors === 0 },
+    { name: 'unique-slugs', ok: !result.errors.some((e) => e.code === 'DUPLICATE_SLUG' || e.code === 'INVALID_SLUG') },
+    { name: 'legacy-clean', ok: warnings.length === 0 },
+  ];
+  return {
+    checks,
+    errors: result.errors,
+    warnings,
+    documents,
+    legacy,
+    summary: {
+      documents: documents.length,
+      validFiles: result.summary.validFiles,
+      invalidFiles: result.summary.invalidFiles,
+      uniqueSlugs: result.summary.uniqueSlugs,
+      errors: result.errors.length,
+      legacyFiles: legacy.length,
+    },
+  };
+}
+
+/**
+ * Build a deterministic canonical content index. Each record contains path,
+ * slug, front matter fields and a SHA-256 digest of the full document.
+ */
+export function buildContentIndex(root, options = {}) {
+  const fs = getFs(options);
+  const documents = collectContentDocuments(root, fs);
+  const entries = documents.map(({ path, document }) => {
+    const parsed = parseFrontMatter(document);
+    const slug = path.split('/').pop().replace(/\.md$/u, '');
+    const warnings = [];
+    if (!parsed.ok) warnings.push(...parsed.errors);
+    return {
+      path,
+      slug,
+      sha256: createHash('sha256').update(document, 'utf8').digest('hex'),
+      metadata: parsed.ok ? parsed.data : null,
+      ...(warnings.length ? { warnings } : {}),
+    };
+  });
+  return {
+    schemaVersion: INDEX_SCHEMA_VERSION,
+    milestone: CORE_MILESTONE,
+    root: toPosix(root),
+    generatedAt: options.timestamp || '2026-09-26T00:00:00.000Z',
+    summary: {
+      documents: entries.length,
+      validMetadata: entries.filter((e) => e.metadata != null).length,
+      themes: Object.fromEntries(
+        [...new Set(entries.map((e) => e.metadata?.theme).filter(Boolean))].sort().map((theme) => [
+          theme,
+          entries.filter((e) => e.metadata?.theme === theme).length,
+        ])
+      ),
+    },
+    documents: entries,
+  };
+}
