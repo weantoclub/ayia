@@ -150,3 +150,94 @@ export function buildContentIndex(root, options = {}) {
     documents: entries,
   };
 }
+
+/** Compare two content indexes and return deterministic drift lists. */
+export function compareContentIndexes(baseline, current) {
+  const before = new Map((baseline?.documents || []).map((entry) => [entry.path, entry]));
+  const after = new Map((current.documents || []).map((entry) => [entry.path, entry]));
+  const added = [];
+  const removed = [];
+  const modified = [];
+  for (const [path, entry] of after) {
+    if (!before.has(path)) added.push(path);
+    else if (before.get(path).sha256 !== entry.sha256) modified.push(path);
+  }
+  for (const path of before.keys()) {
+    if (!after.has(path)) removed.push(path);
+  }
+  const sorted = [added, removed, modified].map((list) => list.sort((a, b) => a.localeCompare(b, 'en')));
+  return {
+    added: sorted[0],
+    removed: sorted[1],
+    modified: sorted[2],
+    consistent: sorted.every((list) => list.length === 0),
+  };
+}
+
+/** Render a compact Markdown index for humans reviewing the corpus. */
+export function renderContentIndexMarkdown(index) {
+  const lines = [
+    '# Canonical Content Index',
+    '',
+    `- Generated: ${index.generatedAt}`,
+    `- Documents: ${index.summary.documents}`,
+    '',
+    '| Path | Title | Theme | Status |',
+    '| --- | --- | --- | --- |',
+  ];
+  for (const entry of index.documents) {
+    const meta = entry.metadata || {};
+    lines.push(`| ${entry.path} | ${meta.title || ''} | ${meta.theme || ''} | ${meta.status || ''} |`);
+  }
+  return lines.join('\n') + '\n';
+}
+
+/** Build or verify the canonical content index. */
+export function checkContentIndex(root, options = {}) {
+  const fs = getFs(options);
+  const current = buildContentIndex(root, { ...options, fs });
+  const indexPath = options.indexPath;
+  const errors = [];
+  const warnings = [];
+  let drift = { added: [], removed: [], modified: [], consistent: true };
+  let checkMode = 'build';
+
+  if (options.check && indexPath) {
+    checkMode = 'verify';
+    const baseline = readJsonIfExists(fs, indexPath, null);
+    if (!baseline) {
+      errors.push({ code: 'INDEX_MISSING', path: toPosix(indexPath), message: `Stored index not found: ${toPosix(indexPath)}` });
+    } else {
+      drift = compareContentIndexes(baseline, current);
+      for (const path of drift.added) errors.push({ code: 'INDEX_FILE_ADDED', path, message: `Document missing from stored index: ${path}` });
+      for (const path of drift.removed) errors.push({ code: 'INDEX_FILE_REMOVED', path, message: `Document no longer present: ${path}` });
+      for (const path of drift.modified) errors.push({ code: 'INDEX_FILE_MODIFIED', path, message: `Document hash changed: ${path}` });
+    }
+  }
+  for (const entry of current.documents) {
+    if (entry.warnings?.length) {
+      errors.push({ code: 'INDEX_METADATA_INVALID', path: entry.path, message: entry.warnings.join(', ') });
+    }
+  }
+
+  const checks = [
+    { name: 'index-documents', ok: true, details: { documents: current.summary.documents } },
+    { name: 'index-metadata', ok: !errors.some((e) => e.code === 'INDEX_METADATA_INVALID') },
+    { name: 'index-drift', ok: drift.consistent },
+  ];
+  return {
+    index: current,
+    checks,
+    errors,
+    warnings,
+    drift,
+    summary: {
+      documents: current.summary.documents,
+      validMetadata: current.summary.validMetadata,
+      added: drift.added.length,
+      removed: drift.removed.length,
+      modified: drift.modified.length,
+      mode: checkMode,
+    },
+  };
+}
