@@ -241,3 +241,65 @@ export function checkContentIndex(root, options = {}) {
     },
   };
 }
+
+/** Plan (and optionally apply) migration of remaining legacy files. */
+export function checkMigration(root, options = {}) {
+  const fs = getFs(options);
+  const redirectsPath = options.redirectsPath || resolve(String(root), 'config/path-redirects.json');
+  const manifestPath = options.manifestPath || resolve(String(root), 'config/content-manifest.json');
+  const existing = readJsonIfExists(fs, redirectsPath, {});
+  const manifest = readJsonIfExists(fs, manifestPath, null);
+  const plan = buildMigrationPlan({ root: String(root), fs, redirects: existing });
+  const errors = plan.errors.map((error) => ({
+    code: error.reason || 'MIGRATION_PLAN_ERROR',
+    path: error.sourcePath,
+    message: error.message || error.reason || 'Migration planning failed',
+  }));
+
+  let applied = { moved: 0, failures: [] };
+  let config = buildRedirectConfig(plan, existing);
+  if (options.apply && !options.dryRun) {
+    applied = applyPlan(plan, fs);
+    for (const failure of applied.failures) {
+      errors.push({ code: failure.reason, path: failure.sourcePath, message: `${failure.sourcePath}: ${failure.reason}` });
+    }
+    config = buildRedirectConfig(plan, existing);
+    writeJson(fs, redirectsPath, config);
+  }
+
+  const verification = verifyRedirects(root, config, fs, manifest);
+  for (const item of verification.missingTargets) {
+    errors.push({ code: 'REDIRECT_MISSING_TARGET', path: item.from, message: `${item.from} -> ${item.to} does not exist` });
+  }
+  for (const item of verification.unsafeTargets) {
+    errors.push({ code: 'REDIRECT_UNSAFE_TARGET', path: item.from, message: `${item.from} -> ${item.to} is not a safe content path` });
+  }
+  for (const item of verification.hashMismatches) {
+    errors.push({ code: 'REDIRECT_HASH_MISMATCH', path: item.from, message: `${item.from} -> ${item.to} content hash differs from manifest` });
+  }
+  for (const item of verification.unmappedLegacy) {
+    errors.push({ code: 'REDIRECT_UNMAPPED_LEGACY', path: item, message: `No redirect configured for ${item}` });
+  }
+
+  const checks = [
+    { name: 'migration-plan', ok: plan.errors.length === 0, details: { operations: plan.operations.length, skipped: plan.skipped.length } },
+    { name: 'redirect-targets', ok: verification.missingTargets.length === 0 && verification.unsafeTargets.length === 0 },
+    { name: 'redirect-integrity', ok: verification.hashMismatches.length === 0 && verification.unmappedLegacy.length === 0 },
+  ];
+  return {
+    plan,
+    applied,
+    config,
+    checks,
+    errors,
+    warnings: [],
+    summary: {
+      planned: plan.operations.length,
+      moved: applied.moved,
+      skipped: plan.skipped.length,
+      redirects: Object.keys(config.redirects || {}).length,
+      errors: errors.length,
+      applied: Boolean(options.apply && !options.dryRun),
+    },
+  };
+}
