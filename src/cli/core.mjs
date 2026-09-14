@@ -303,3 +303,81 @@ export function checkMigration(root, options = {}) {
     },
   };
 }
+
+/** Inspect and optionally refresh front matter for all canonical documents. */
+export function checkFrontMatterFix(root, options = {}) {
+  const fs = getFs(options);
+  const documents = collectContentDocuments(root, fs);
+  const errors = [];
+  const warnings = [];
+  const changes = [];
+  let unchanged = 0;
+
+  for (const entry of documents) {
+    const outcome = injectFrontMatter(entry.document, entry.path, {
+      force: options.force === true,
+      overrides: options.overrides,
+    });
+    if (!outcome.ok) {
+      errors.push({ code: outcome.reason || 'FRONT_MATTER_FIX_FAILED', path: entry.path, message: `${entry.path}: ${outcome.reason}` });
+      continue;
+    }
+    if (outcome.changed) {
+      changes.push({ path: entry.path, document: outcome.document, metadata: outcome.metadata });
+      if (!options.dryRun && options.apply !== false) {
+        fs.writeFileSync(entry.absolutePath, outcome.document, 'utf8');
+      }
+    } else {
+      unchanged++;
+    }
+  }
+
+  const checks = [
+    { name: 'frontmatter-parseable', ok: !errors.some((e) => e.code !== 'INVALID_CONTENT_PATH') },
+    { name: 'frontmatter-checksums', ok: errors.length === 0 },
+  ];
+  return {
+    changes,
+    checks,
+    errors,
+    warnings,
+    summary: {
+      documents: documents.length,
+      changed: changes.length,
+      unchanged,
+      errors: errors.length,
+      dryRun: Boolean(options.dryRun),
+    },
+  };
+}
+
+/** Aggregate all checks into one machine-readable CI report. */
+export function buildFullReport(root, options = {}) {
+  const fs = getFs(options);
+  const validation = checkContentValidation(root, { ...options, fs });
+  const index = checkContentIndex(root, { ...options, fs });
+  const migration = checkMigration(root, { ...options, fs });
+  const errors = [...validation.errors, ...index.errors, ...migration.errors];
+  const warnings = [...validation.warnings, ...index.warnings, ...migration.warnings];
+  const report = createReport({
+    command: options.command || 'report',
+    root,
+    dryRun: options.dryRun,
+    strict: options.strict,
+    maxErrors: options.maxErrors ?? 0,
+    timestamp: options.timestamp,
+    checks: [...validation.checks, ...index.checks, ...migration.checks],
+    errors,
+    warnings,
+    summary: {
+      ...validation.summary,
+      indexDocuments: index.summary.documents,
+      redirects: migration.summary.redirects,
+      plannedMigrations: migration.summary.planned,
+      checks: validation.checks.length + index.checks.length + migration.checks.length,
+      errors: errors.length,
+      warnings: warnings.length,
+    },
+  });
+  return { report, validation, index, migration, exitCode: exitCodeForStatus(report.status) };
+}
