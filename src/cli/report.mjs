@@ -30,3 +30,24 @@ export function normalizeIssue(issue) {
   if (entry.check != null) normalized.check = String(entry.check);
   return normalized;
 }
+
+/**
+ * Determine report status from errors, warnings, and strictness.
+ * Strict mode promotes warnings to failures.
+ */
+export function evaluateStatus(report, options = {}) {
+  const strict = Boolean(options.strict);
+  const maxErrors = Number.isInteger(options.maxErrors) ? options.maxErrors : 0;
+  const errors = report.errors?.length || 0;
+  const warnings = report.warnings?.length || 0;
+  if (errors > maxErrors || (strict && warnings > 0)) return 'fail';
+  return report.dryRun ? 'dry-run' : 'pass';
+}
+
+export function exitCodeForStatus(status) {
+  return status === 'fail' ? 1 : 0;
+}
+
+/**
+ * Create a report envelope. Checks are sorted by name for deterministic output.
+ */
