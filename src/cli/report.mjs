@@ -51,3 +51,39 @@ export function exitCodeForStatus(status) {
 /**
  * Create a report envelope. Checks are sorted by name for deterministic output.
  */
+export function createReport(input = {}) {
+  const dryRun = Boolean(input.dryRun);
+  const strict = Boolean(input.strict);
+  const errors = (input.errors || []).map(normalizeIssue);
+  const warnings = (input.warnings || []).map(normalizeIssue);
+  const checks = (input.checks || []).map((check) => ({
+    name: String(check.name || 'check'),
+    ok: Boolean(check.ok),
+    ...(check.details && typeof check.details === 'object' ? { details: check.details } : {}),
+  })).sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  const report = {
+    schemaVersion: REPORT_SCHEMA_VERSION,
+    milestone: REPORT_MILESTONE,
+    command: String(input.command || 'report'),
+    timestamp: String(input.timestamp || DEFAULT_REPORT_TIMESTAMP),
+    root: toPosix(input.root || '.'),
+    mode: { dryRun, strict },
+    status: 'pass',
+    summary: { ...(input.summary || {}) },
+    checks,
+    errors,
+    warnings,
+  };
+  report.status = evaluateStatus(report, { strict, maxErrors: input.maxErrors ?? 0 });
+  return report;
+}
+
+/** Write raw UTF-8 text to a path, creating parent directories as needed. */
+export function writeTextFile(content, outputPath, fs = { mkdirSync, writeFileSync }) {
+  const mkdir = typeof fs.mkdirSync === 'function' ? fs.mkdirSync : mkdirSync;
+  const write = typeof fs.writeFileSync === 'function' ? fs.writeFileSync : writeFileSync;
+  const target = toPosix(outputPath);
+  mkdir(dirname(target), { recursive: true });
+  write(target, String(content), 'utf8');
+  return target;
+}
