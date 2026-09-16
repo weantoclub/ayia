@@ -87,3 +87,23 @@ export function writeTextFile(content, outputPath, fs = { mkdirSync, writeFileSy
   write(target, String(content), 'utf8');
   return target;
 }
+
+/** Write a report as pretty-printed JSON, returning its path. */
+export function writeReport(report, outputPath, fs = { mkdirSync, writeFileSync }) {
+  return writeTextFile(JSON.stringify(report, null, 2) + '\n', outputPath, fs);
+}
+
+/** Render a human-readable one-line report summary. */
+export function formatReportText(report) {
+  const { summary, mode } = report;
+  const parts = [`${report.command}: ${report.status}`];
+  if (summary.documents != null) parts.push(`${summary.documents} documents`);
+  if (summary.checks != null) parts.push(`${summary.checks} checks`);
+  if (report.errors.length) parts.push(`${report.errors.length} errors`);
+  if (report.warnings.length) parts.push(`${report.warnings.length} warnings`);
+  if (mode.dryRun) parts.push('(dry-run)');
+  if (mode.strict) parts.push('(strict)');
+  return parts.join(', ');
+}
+
+/** Render a Markdown report for pull-request comments and CI artifacts. */
