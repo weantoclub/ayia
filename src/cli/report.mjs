@@ -107,3 +107,39 @@ export function formatReportText(report) {
 }
 
 /** Render a Markdown report for pull-request comments and CI artifacts. */
+export function renderReportMarkdown(report) {
+  const lines = [
+    `# Content CLI Report: ${report.command}`,
+    '',
+    `- Status: **${report.status}**`,
+    `- Milestone: ${report.milestone} (schema v${report.schemaVersion})`,
+    `- Timestamp: ${report.timestamp}`,
+    `- Mode: dry-run=${report.mode.dryRun}, strict=${report.mode.strict}`,
+    `- Root: \`${report.root}\``,
+    '',
+    '## Summary',
+    '',
+    '| Key | Value |',
+    '| --- | --- |',
+  ];
+  for (const [key, value] of Object.entries(report.summary)) {
+    lines.push(`| ${key} | ${typeof value === 'object' ? JSON.stringify(value) : value} |`);
+  }
+  lines.push('', '## Checks', '', '| Check | Result |', '| --- | --- |');
+  for (const check of report.checks) {
+    lines.push(`| ${check.name} | ${check.ok ? 'PASS' : 'FAIL'} |`);
+  }
+  if (report.errors.length) {
+    lines.push('', '## Errors', '');
+    for (const err of report.errors) {
+      lines.push(`- \`${err.code}\` ${err.path ? `\`${err.path}\`: ` : ''}${err.message}`);
+    }
+  }
+  if (report.warnings.length) {
+    lines.push('', '## Warnings', '');
+    for (const warn of report.warnings) {
+      lines.push(`- \`${warn.code}\` ${warn.path ? `\`${warn.path}\`: ` : ''}${warn.message}`);
+    }
+  }
+  return lines.join('\n') + '\n';
+}
