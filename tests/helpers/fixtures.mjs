@@ -17,3 +17,20 @@ export function sha256(text) {
   return createHash('sha256').update(Buffer.from(String(text), 'utf8')).digest('hex');
 }
 
+export const VALID_BODY = '大小双单技巧正文\n\n保留原始合规提示。';
+export const VALID_CHECKSUM = computeBodyChecksum(VALID_BODY);
+export const VALID_METADATA = Object.freeze({
+  title: '大小双单技巧 豆瓣旅游',
+  source: '社区平台',
+  theme: 'odds',
+  published_at: '2026-04-20',
+  risk_notice: DEFAULT_RISK_NOTICE,
+  status: DEFAULT_STATUS,
+  checksum: VALID_CHECKSUM,
+});
+
+export function makeValidDocument(overrides = {}, body = VALID_BODY) {
+  return serializeFrontMatter({ ...VALID_METADATA, ...overrides }, body);
+}
+
+/** Build a canonical document with front matter derived from its path and body. */
