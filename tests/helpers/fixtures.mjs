@@ -50,3 +50,45 @@ export function makeCanonicalDocument(relativePath, body) {
 }
 
 /** Fixed legacy corpus fixture: valid files, malformed year prefix, and invalid names. */
+export const LEGACY_FIXTURES = Object.freeze({
+  clean: {
+    filename: '{2026百度基金：大小双单app-头条资讯.md',
+    body: '大小双单app历史正文',
+  },
+  recovered: {
+    filename: '{202秒懂实战版：大小倍投公式-凤凰园艺.md',
+    body: '大小倍投公式历史正文',
+  },
+  duplicate: {
+    filename: '{2026搜狐财经：大小双单app-头条资讯.md',
+    body: '大小双单app历史正文',
+  },
+  malformed: {
+    filename: 'garbage.md',
+    body: '无法解析的遗留文件',
+  },
+});
+
+/** Small canonical corpus used to exercise index generation and drift detection. */
+export const CANONICAL_FIXTURES = Object.freeze([
+  {
+    path: 'content/2026/odds/社区平台/大小双单技巧-豆瓣旅游-1234abcd.md',
+    body: VALID_BODY,
+  },
+  {
+    path: 'content/2026/plan/财经媒体/导师计划回血-凤凰园艺-5678ef01.md',
+    body: '导师计划回血正文',
+  },
+  {
+    path: 'content/2026/platform/搜索与工具/官方平台下载-搜狗文摘-9abcdef0.md',
+    body: '官方平台下载正文',
+  },
+]);
+
+/** Build an fs file map from CANONICAL_FIXTURES, optionally including front matter. */
+export function canonicalFixtureFiles(withFrontMatter = true) {
+  return Object.fromEntries(CANONICAL_FIXTURES.map((entry) => [
+    entry.path,
+    withFrontMatter ? makeCanonicalDocument(entry.path, entry.body) : entry.body,
+  ]));
+}
