@@ -34,3 +34,19 @@ export function makeValidDocument(overrides = {}, body = VALID_BODY) {
 }
 
 /** Build a canonical document with front matter derived from its path and body. */
+export function makeCanonicalDocument(relativePath, body) {
+  const slug = relativePath.split('/').pop().replace(/\.md$/u, '');
+  const [year, theme, sourceGroup] = relativePath.split('/');
+  const metadata = {
+    title: deriveTitle(slug),
+    source: sourceGroup === '其他来源' ? '未知来源' : sourceGroup,
+    theme,
+    published_at: derivePublishedAt(slug, year),
+    risk_notice: DEFAULT_RISK_NOTICE,
+    status: DEFAULT_STATUS,
+    checksum: computeBodyChecksum(body),
+  };
+  return serializeFrontMatter(metadata, body);
+}
+
+/** Fixed legacy corpus fixture: valid files, malformed year prefix, and invalid names. */
