@@ -142,3 +142,10 @@ export function createTreeFs(root, files = {}) {
     mkdirSync() {},
   };
 }
+
+/** Collect console messages from any injectable `io` entry point. */
+export function createIo(fs) {
+  const logs = [];
+  const errors = [];
+  return { fs, logs, errors, log: (m) => logs.push(m), error: (m) => errors.push(m) };
+}
