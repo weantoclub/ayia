@@ -68,3 +68,77 @@ export function createMemoryFs(files = {}) {
     mkdirSync() {},
   };
 }
+
+/**
+ * Directory-aware fs adapter rooted at `root`. Files are keyed by POSIX
+ * repo-relative paths and exposed as absolute paths under `root`.
+ */
+export function createTreeFs(root, files = {}) {
+  const base = normalize(root);
+  const state = new Map();
+  for (const [relative, data] of Object.entries(files)) {
+    state.set(`${base}/${normalize(relative)}`, asBuffer(data));
+  }
+  const toKey = (path) => normalize(path);
+  const dirSet = () => {
+    const dirs = new Set([base]);
+    for (const key of state.keys()) {
+      let current = dirname(key);
+      while (current.startsWith(base) && current !== base) {
+        dirs.add(normalize(current));
+        current = dirname(current);
+      }
+    }
+    return dirs;
+  };
+  return {
+    root: base,
+    state,
+    existsSync(path) {
+      const key = toKey(path);
+      return state.has(key) || dirSet().has(key);
+    },
+    readdirSync(dir, options) {
+      const key = toKey(dir);
+      const dirs = dirSet();
+      if (!dirs.has(key)) throw notFound(key);
+      const prefix = key + '/';
+      const entries = new Map();
+      for (const filePath of state.keys()) {
+        if (!filePath.startsWith(prefix)) continue;
+        const rest = filePath.slice(prefix.length);
+        const parts = rest.split('/');
+        const name = parts[0];
+        if (entries.has(name)) continue;
+        entries.set(name, {
+          name,
+          isFile: () => parts.length === 1,
+          isDirectory: () => parts.length > 1,
+        });
+      }
+      for (const dirPath of dirs) {
+        if (!dirPath.startsWith(prefix) || dirPath === key) continue;
+        const name = dirPath.slice(prefix.length).split('/')[0];
+        if (entries.has(name)) continue;
+        entries.set(name, { name, isFile: () => false, isDirectory: () => true });
+      }
+      const sorted = [...entries.values()].sort((a, b) => a.name.localeCompare(b.name, 'en'));
+      return options?.withFileTypes ? sorted : sorted.map((e) => e.name);
+    },
+    readFileSync(path, encoding) {
+      const key = toKey(path);
+      if (!state.has(key)) throw notFound(key);
+      const buf = state.get(key);
+      return encoding === 'utf8' ? buf.toString('utf8') : buf;
+    },
+    writeFileSync(path, data) {
+      state.set(toKey(path), asBuffer(data));
+    },
+    unlinkSync(path) {
+      const key = toKey(path);
+      if (!state.has(key)) throw notFound(key);
+      state.delete(key);
+    },
+    mkdirSync() {},
+  };
+}
