@@ -20,3 +20,22 @@ test('decodeScalar handles plain, double-quoted, single-quoted and escaped value
   assert.equal(decodeScalar('""'), '');
   assert.equal(decodeScalar(null), '');
 });
+
+test('decodeScalar rejects unsupported YAML syntax and malformed quoted scalars', () => {
+  assert.throws(() => decodeScalar('[a, b]'), /FRONT_MATTER_UNSUPPORTED_YAML_SYNTAX/);
+  assert.throws(() => decodeScalar('{a: 1}'), /FRONT_MATTER_UNSUPPORTED_YAML_SYNTAX/);
+  assert.throws(() => decodeScalar('&anchor'), /FRONT_MATTER_UNSUPPORTED_YAML_SYNTAX/);
+  assert.throws(() => decodeScalar('value # inline comment'), /FRONT_MATTER_UNSUPPORTED_YAML_SYNTAX/);
+  assert.throws(() => decodeScalar('"unterminated'), /FRONT_MATTER_INVALID_QUOTED_SCALAR/);
+  assert.throws(() => decodeScalar('"bad \\q escape"'), /FRONT_MATTER_INVALID_QUOTED_SCALAR/);
+});
+
+test('encodeScalar emits safe bare scalars or JSON-quoted strings', () => {
+  assert.equal(encodeScalar('大小双单'), '大小双单');
+  assert.equal(encodeScalar(''), '""');
+  assert.equal(encodeScalar('title: with colon'), '"title: with colon"');
+  assert.equal(encodeScalar('#leading'), '"#leading"');
+  assert.equal(encodeScalar(' leading'), '" leading"');
+  assert.equal(encodeScalar('a\nb'), '"a\\nb"');
+  assert.equal(decodeScalar(encodeScalar('a # b')), 'a # b');
+});
