@@ -62,3 +62,24 @@ test('parseFrontMatter reports missing, unclosed and non-string input', () => {
   assert.equal(parseFrontMatter('plain body').body, 'plain body');
   assert.deepEqual(parseFrontMatter('---\ntitle: x\n').errors, ['FRONT_MATTER_UNCLOSED']);
 });
+
+test('parseFrontMatter collects malformed lines, duplicate keys and invalid scalars', () => {
+  const doc = [
+    '---',
+    'title: 正常',
+    'bad line without colon',
+    'title: 重复',
+    'source: [array]',
+    '---',
+    'body',
+  ].join('\n');
+  const parsed = parseFrontMatter(doc);
+  assert.equal(parsed.ok, false);
+  assert.deepEqual(parsed.errors, [
+    'FRONT_MATTER_MALFORMED_LINE:3',
+    'FRONT_MATTER_DUPLICATE_KEY:title',
+    'FRONT_MATTER_UNSUPPORTED_YAML_SYNTAX:source',
+  ]);
+  assert.equal(parsed.data.title, '正常');
+  assert.equal(parsed.body, 'body');
+});
