@@ -39,3 +39,26 @@ test('encodeScalar emits safe bare scalars or JSON-quoted strings', () => {
   assert.equal(encodeScalar('a\nb'), '"a\\nb"');
   assert.equal(decodeScalar(encodeScalar('a # b')), 'a # b');
 });
+
+test('parseFrontMatter accepts CRLF/LF, BOM, comments and blank lines', () => {
+  const crlf = makeValidDocument();
+  const parsed = parseFrontMatter(crlf);
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(parsed.data, VALID_METADATA);
+  assert.equal(parsed.body, VALID_BODY);
+  assert.ok(parsed.bodyStart > crlf.indexOf(FRONT_MATTER_DELIMITER));
+
+  const lf = '\uFEFF---\n# comment\n\ntitle: 示例\n---\n\n正文\n';
+  const parsedLf = parseFrontMatter(lf);
+  assert.equal(parsedLf.ok, true);
+  assert.deepEqual(parsedLf.data, { title: '示例' });
+  assert.equal(parsedLf.body, '\n正文\n');
+});
+
+test('parseFrontMatter reports missing, unclosed and non-string input', () => {
+  assert.deepEqual(parseFrontMatter(null).errors, ['FRONT_MATTER_NOT_STRING']);
+  assert.deepEqual(parseFrontMatter('plain body').errors, ['FRONT_MATTER_MISSING']);
+  assert.equal(parseFrontMatter('plain body').body, 'plain body');
+  assert.deepEqual(parseFrontMatter('---\ntitle: x\n').errors, ['FRONT_MATTER_UNCLOSED']);
+});
