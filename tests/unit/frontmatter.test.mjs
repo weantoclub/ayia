@@ -83,3 +83,20 @@ test('parseFrontMatter collects malformed lines, duplicate keys and invalid scal
   assert.equal(parsed.data.title, '正常');
   assert.equal(parsed.body, 'body');
 });
+
+test('serializeFrontMatter round-trips metadata and normalizes body line endings', () => {
+  const serialized = serializeFrontMatter(VALID_METADATA, '第一行\n第二行\r\n');
+  assert.ok(serialized.includes(FRONT_MATTER_LINE_ENDING));
+  const parsed = parseFrontMatter(serialized);
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.data, VALID_METADATA);
+  assert.equal(parsed.body, '第一行\r\n第二行\r\n');
+  assert.equal(serializeFrontMatter(VALID_METADATA, serialized.split('---\r\n')[2]), serialized);
+});
+
+test('serializeFrontMatter rejects invalid keys and stripFrontMatter preserves body', () => {
+  assert.throws(() => serializeFrontMatter({ 'bad-key': 'x' }), /INVALID_FRONT_MATTER_KEY/);
+  assert.equal(stripFrontMatter(makeValidDocument()), VALID_BODY);
+  assert.equal(stripFrontMatter('\uFEFFplain body'), 'plain body');
+  assert.equal(stripFrontMatter('---\nunclosed'), '---\nunclosed');
+});
