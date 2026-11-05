@@ -30,3 +30,16 @@
 ### Changed
 - 测试套件采用 `node --test`，无需外部测试框架。
 
+## [0.5.0] - 2026-09-26
+
+### Added
+- 统一 CLI `src/cli/cli.mjs`（schema v5.0.0，M5），提供 `validate`、`migrate`、`index`、`report`、`fix-frontmatter` 五个命令。
+- `src/cli/args.mjs`：共享参数解析，支持 `--flag`、`--key=value`、`--key value`、camelCase 归一化与短别名 `-h/-v/-n`，错误收集后统一以退出码 `2` 返回。
+- `src/cli/config.mjs`：扁平点号 YAML 子集加载器，支持 `config/cli.yaml` 默认值、缺失回退与类型化访问器。
+- `src/cli/core.mjs`：可注入文件系统的检查原语，支持内容校验、索引构建与漂移对比、迁移计划/应用与重定向完整性校验、front matter 修复。
+- `src/cli/report.mjs`：稳定 JSON 报告信封（`schemaVersion`、`milestone`、`status`、`summary`、`checks`、`errors`、`warnings`）、严格模式判定、文本与 Markdown 渲染，默认固定时间戳以保证可复现。
+- `config/cli.yaml`：集中管理默认命令、路径、报告文件名与 CI 严格模式。
+
+### Changed
+- 报告默认时间戳固定为 `2026-09-26T00:00:00.000Z`，可用 `--timestamp` 覆盖。
+
