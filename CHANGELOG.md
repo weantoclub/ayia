@@ -43,3 +43,22 @@
 ### Changed
 - 报告默认时间戳固定为 `2026-09-26T00:00:00.000Z`，可用 `--timestamp` 覆盖。
 
+## [0.4.0] - 2026-08-20
+
+### Added
+- `src/core/validation/frontmatter.mjs`：扁平 YAML front matter 解析与序列化，支持双引号/单引号标量、CRLF 输出与非法语法错误码。
+- `src/core/validation/schema.mjs`：JSON Schema (draft 2020-12 子集) 加载与字段校验、严格公历日期校验、正文归一化 SHA-256 校验和、语料 slug 唯一性检查。
+- `config/content.schema.json`（schema v3.0.0，M3）：定义 `title`、`source`、`theme`、`published_at`、`risk_notice`、`status`、`checksum` 七个必填字段及长度、模式与枚举约束。
+- `scripts/validate-content/cli.mjs` 与 `scripts/validate-content/core.mjs`：`validate` / `inject` / `summary` 命令与确定性元数据推导。
+
+### Fixed
+- 防止 JS `Date` 溢出接受 2 月 30 日等非法日期。
+- 防止重复键、嵌套 YAML 与不闭合的 front matter 被静默解析。
+
+## [0.3.0] - 2026-07-14
+
+### Added
+- `scripts/migrate-content/core.mjs` 与 `scripts/migrate-content/cli.mjs`（M2）：主题分类、来源分组、安全路径校验、幂等迁移计划、执行与重定向完整性校验。
+- `config/path-redirects.json`（schema v2.0.0）：旧根路径到 `content/<year>/<theme>/<source-group>/<slug>.md` 的映射表。
+- 迁移前源文件内容哈希校验与 `DESTINATION_COLLISION` / `REDIRECT_TARGET_CONFLICT` 防冲突保护。
+
