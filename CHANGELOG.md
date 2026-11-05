@@ -16,3 +16,17 @@
 - 新增 `docs/error-codes.md`：按阶段归类错误码字典、触发条件、定位方式与恢复步骤。
 - 新增 `docs/migration-guide.md`：从 M1/M2/M3 历史脚本迁移到 M5 统一 CLI 的对照表、演练步骤与回滚说明。
 
+### Changed
+- README 中将风险提示与合规声明前置，明确语料仅用于合规审查与反诈研究。
+- 统一文档中的命令示例为 `node src/cli/cli.mjs <command>`，并标注 `--dry-run` 与 `--strict` 的使用场景。
+
+## [0.6.0] - 2026-11-16
+
+### Added
+- `tests/unit/frontmatter.test.mjs`：覆盖 `parseFrontMatter` / `serializeFrontMatter` / `encodeScalar` / `decodeScalar` 的正常解析、BOM、CRLF/LF、空值、重复键、非法 YAML 语法与序列化往返测试。
+- `tests/helpers/fixtures.mjs`：提供规范文档、异常文档与元数据模板夹具。
+- `tests/helpers/in-memory-fs.mjs`：提供内存文件系统辅助类（目录创建、读写、路径规范化与错误模拟）。
+
+### Changed
+- 测试套件采用 `node --test`，无需外部测试框架。
+
