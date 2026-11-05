@@ -17,3 +17,33 @@ content/<year>/<theme>/<source-group>/<slug>.md
 
 `slug` 末尾的 8 位哈希用于确定性地推导 `published_at`（月份与日期由十六进制数值计算并钳制到当月天数），因此不可随意改写；重命名文件会破坏重定向一致性与索引基线。
 
+## 2. Front matter 契约
+
+配置来源：`config/content.schema.json`（draft 2020-12 子集），额外禁止未知字段（`additionalProperties: false`）。仅支持扁平 `key: value` YAML，不支持嵌套映射、数组、块标量、锚点或行内注释；输出统一使用 CRLF 换行。
+
+| 字段 | 类型与约束 | 填写规范 |
+| --- | --- | --- |
+| `title` | string，1–200 字符，首尾无空白 | 人类可读标题；由 slug 推导时去掉哈希后缀并以空格连接分词 |
+| `source` | string，1–80 字符，首尾无空白 | 原始来源标签；`其他来源` 组默认写 `未知来源` |
+| `theme` | enum：`plan` / `odds` / `platform` / `fast3` / `analysis` / `other` | 与目录 `<theme>` 一致；不确定时使用 `other` |
+| `published_at` | `YYYY-MM-DD`，真实公历日期（1900–2100） | 不得出现 `2026-02-30` 之类溢出日期；由 slug 哈希推导或经人工确认 |
+| `risk_notice` | string，1–300 字符，首尾无空白 | 必须包含合规风险提示，见第 4 节 |
+| `status` | enum：`archived` / `review` / `approved` / `rejected` | 编辑生命周期状态，见第 3 节 |
+| `checksum` | 小写 64 位十六进制 | 归一化正文（CRLF→LF、去除首尾空行）的 SHA-256；正文变更后必须刷新 |
+
+示例：
+
+```yaml
+---
+title: "大小双单规律 财经媒体"
+source: 财经媒体
+theme: odds
+published_at: "2026-03-14"
+risk_notice: "风险提示：本文为历史归档内容，涉及彩票与博彩推广信息，仅供合规审查与反诈研究，请勿参与任何赌博活动。"
+status: archived
+checksum: "a201d035...（小写 64 位 SHA-256）"
+---
+```
+
+> 含冒号、引号、前后空格或 YAML 特殊字符的值由 `encodeScalar()` 自动加双引号；手工编辑时请优先使用 `node src/cli/cli.mjs fix-frontmatter` 生成，避免引号转义错误。
+
