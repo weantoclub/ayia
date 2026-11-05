@@ -62,3 +62,16 @@
 - `config/path-redirects.json`（schema v2.0.0）：旧根路径到 `content/<year>/<theme>/<source-group>/<slug>.md` 的映射表。
 - 迁移前源文件内容哈希校验与 `DESTINATION_COLLISION` / `REDIRECT_TARGET_CONFLICT` 防冲突保护。
 
+## [0.2.0] - 2026-06-27
+
+### Added
+- `scripts/inventory/core.mjs` 与 `scripts/inventory/cli.mjs`（M1）：基线扫描、编码与换行统计、重复组识别、清单生成与漂移检查。
+- `package.json`：ESM 包声明与 `inventory:*` / `test` npm scripts。
+
+### Changed
+- 将原始中文 Markdown 语料纳入 `content/` 基线盘点范围。
+
+## [0.1.0] - 2026-06-01
+
+### Added
+- 初始化仓库与 2026 年历史 Markdown 语料基线。
