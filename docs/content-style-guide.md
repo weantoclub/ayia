@@ -88,3 +88,24 @@ archived（默认，历史归档原文） -> review（人工复核中） -> appr
 risk_notice: "风险提示：本文为历史归档内容，涉及彩票与博彩推广信息，仅供合规审查与反诈研究，请勿参与任何赌博活动。文中提及的导师带单与代理返点涉嫌违法引流。"
 ```
 
+## 5. 正文写作与合规红线
+
+- **保留证据原貌**：正文保留历史抓取文本，除 CRLF 归一化、去除 BOM 与首尾多余空行外，不改写原始语义；如需注释，使用独立段落并标注"【归档注释】"。
+- **禁止新增**：
+  - 任何赌博平台链接、二维码、联系方式、代理邀请码或充值指引；
+  - "稳赚""必中""回本""上岸"等收益承诺或确定性预测；
+  - 把历史话术改写为面向读者的操作建议。
+- **格式约定**：正文使用 CRLF 换行，不使用嵌套 YAML 扩展 front matter，不在 front matter 中加入未定义字段。
+- **校验和一致性**：修改正文后必须运行 `node src/cli/cli.mjs fix-frontmatter` 刷新 `checksum`，随后运行 `node src/cli/cli.mjs validate --strict` 与 `node src/cli/cli.mjs index --check`；`CHECKSUM_MISMATCH` 会阻断提交。
+
+## 6. 提交前检查清单
+
+```bash
+node src/cli/cli.mjs fix-frontmatter --dry-run   # 确认需要刷新的字段
+node src/cli/cli.mjs fix-frontmatter             # 如需要，刷新校验和
+node src/cli/cli.mjs validate --strict           # schema、slug、残留旧文件
+node src/cli/cli.mjs index --check --strict      # 索引漂移
+npm test                                         # 单元测试
+```
+
+人工确认：`title` / `source` / `risk_notice` 符合要求、`status` 与审查结论一致、`slug` 未被复用且重定向表无孤立条目。错误码含义见 [error-codes.md](error-codes.md)。
