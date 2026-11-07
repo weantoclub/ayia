@@ -47,3 +47,23 @@ checksum: "a201d035...（小写 64 位 SHA-256）"
 
 > 含冒号、引号、前后空格或 YAML 特殊字符的值由 `encodeScalar()` 自动加双引号；手工编辑时请优先使用 `node src/cli/cli.mjs fix-frontmatter` 生成，避免引号转义错误。
 
+## 3. 主题分类与状态流转
+
+主题分类（与 `scripts/migrate-content/core.mjs` 的 `classifyTheme` 一致）：
+
+- `plan`：计划、导师带单、倍投、回血、上岸等宣称可控制开奖结果的内容；
+- `odds`：大小单双、赔率、走势、公式、概率等玩法解说；
+- `platform`：平台入口、代理、网址、邀请码等推广信息；
+- `fast3`：快3 相关专名内容；
+- `analysis`：分析与研究型内容；
+- `other`：无法归类时的兜底分类。
+
+状态流转：
+
+```text
+archived（默认，历史归档原文） -> review（人工复核中） -> approved（合规审查通过） / rejected（判定不合规）
+```
+
+- 新导入或批量迁移的文章默认 `status: archived`。
+- 只有完成风险提示复核与来源核验后才可置为 `approved`；包含明确诈骗引流、可操作赌博链接的文本应置为 `rejected` 并保留原文证据，不得删除审计记录。
+
