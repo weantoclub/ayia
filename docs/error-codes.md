@@ -45,3 +45,26 @@ CLI 参数与配置错误文本（非报告 `code`）：`Unknown option "<name>"
 | `INVALID_SLUG` | slug 含非法字符或缺少字母数字 | 按命名规范重命名文件并同步重定向 |
 | `DUPLICATE_SLUG` | 两个文件路径对应同一 slug | 为冲突文件分配唯一 8 位哈希后缀，避免覆盖归档 |
 
+## 3. 迁移与重定向（M2 / M5）
+
+| Code | 触发条件 | 处理建议 |
+| --- | --- | --- |
+| `INVALID_LEGACY_METADATA` | 旧文件名无法解析出年份、标题、来源结构 | 对照 [content-style-guide.md](content-style-guide.md) 手工命名后重试 |
+| `INVALID_YEAR` | 旧文件名年份不在允许范围 | 核对来源年份，必要时人工归类 |
+| `INVALID_HASH` | 文件哈希不满足格式要求 | 重新运行 `npm run inventory:scan` 生成基线 |
+| `UNSAFE_DESTINATION_PATH` | 目标路径含路径穿越或非法字符 | 修正来源分组/slug，禁止 `..` 与分隔符 |
+| `UNSAFE_DESTINATION` | 应用阶段目标路径被判定不安全 | 中止迁移，检查 `config/path-redirects.json` 是否被手工篡改 |
+| `REDIRECT_TARGET_CONFLICT` | 已有重定向指向不同目标 | 核对旧路径归属，避免重复映射 |
+| `ALREADY_MIGRATED` | 计划阶段跳过已迁移文件 | 正常跳过；如需复核运行 `migrate --strict` |
+| `DESTINATION_COLLISION` | 多个来源映射到同一目标 | 为冲突来源分配不同 slug 后缀后重新演练 |
+| `DESTINATION_ALREADY_EXISTS` | 应用时目标文件已存在 | 确认是否为重复导入；不要直接覆盖归档 |
+| `SOURCE_CHANGED_DURING_MIGRATION` | 源文件内容在计划与执行之间变化 | 重新执行 `migrate --dry-run` 与 `migrate`，确保工作树稳定 |
+| `DESTINATION_HASH_MISMATCH` | 移动后目标文件哈希与计划不符 | 排查并发写入或磁盘错误，恢复备份后重试 |
+| `READ_FAILED:<errno>` / `IO_ERROR:<errno>` / `FILE_READ_FAILED` | 文件系统读写失败 | 检查权限、磁盘空间与路径是否存在 |
+| `INVALID_BYTES` / `INVALID_UTF8` / `CONTROL_CHARACTER` / `UTF8_BOM_PRESENT` / `REPLACEMENT_CHARACTER` | 编码异常或含控制字符（M1 基线检查） | 用 UTF-8 无 BOM 重新保存；保留原始基线记录用于审计 |
+| `MIGRATION_PLAN_ERROR` | 计划阶段通用错误 | 查看 `message` 并定位对应 `sourcePath` |
+| `REDIRECT_MISSING_TARGET` | 重定向目标文件不存在 | 恢复目标文件或更新 `config/path-redirects.json` |
+| `REDIRECT_UNMAPPED_LEGACY` | 存在旧文件但无重定向映射 | 运行 `node src/cli/cli.mjs migrate` 生成映射 |
+| `REDIRECT_HASH_MISMATCH` | 目标内容与清单哈希不一致 | 核对是否被编辑；必要时刷新清单并复核 |
+| `REDIRECT_UNSAFE_TARGET` | 重定向目标不在安全 `content/` 路径内 | 删除非法条目并重新生成重定向表 |
+
