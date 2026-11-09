@@ -13,3 +13,17 @@
 
 CLI 参数与配置错误文本（非报告 `code`）：`Unknown option "<name>"`、`Option "--<name>" requires a value`、`Option "--<name>" requires a non-empty value`、`Option "--<name>" expects an integer`、`Option "--<name>" must be >= 0`、`Option "--<name>" must be one of: json, text, markdown`、`Unknown command "<cmd>"`、`Unexpected arguments: ...`、`CLI configuration error: Invalid CLI config line <n>`。处理：运行 `node src/cli/cli.mjs --help`，检查选项拼写与 `config/cli.yaml` 是否为扁平 `key: value` 格式。
 
+## 1. Front matter 解析与序列化（M3）
+
+| Code | 触发条件 | 处理建议 |
+| --- | --- | --- |
+| `FRONT_MATTER_NOT_STRING` | 输入不是字符串 | 检查文件编码与读取流程 |
+| `FRONT_MATTER_MISSING` | 文档未以 `---` 开头 | 运行 `node src/cli/cli.mjs fix-frontmatter` 注入元数据；确认路径符合 `content/<year>/<theme>/<source-group>/<slug>.md` |
+| `FRONT_MATTER_UNCLOSED` | 缺少结束 `---` | 补上结束分隔符；检查是否存在截断 |
+| `FRONT_MATTER_MALFORMED_LINE:<n>` | 第 `<n>` 行不是合法 `key: value` | 删除嵌套 YAML、列表或缩进；参考 [content-style-guide.md](content-style-guide.md) |
+| `FRONT_MATTER_DUPLICATE_KEY:<key>` | 同一键重复出现 | 保留一个正确值，删除重复行 |
+| `FRONT_MATTER_INVALID_QUOTED_SCALAR:<key>` | 双引号内容转义非法 | 改用无引号纯文本或由 `fix-frontmatter` 重新序列化 |
+| `FRONT_MATTER_UNSUPPORTED_YAML_SYNTAX:<key>` | 使用 `[ ] { } & * ! \| > % @ \` #` 或行内注释 | 仅使用扁平标量；含特殊字符时用双引号包裹 |
+| `INVALID_FRONT_MATTER_KEY:<key>` | 序列化时键名不匹配 `[A-Za-z_][A-Za-z0-9_]*` | 删除未知/非法字段 |
+| `EMPTY_DOCUMENT` | 文档为空或全空白 | 移除空文件，或补齐正文后重新运行 `fix-frontmatter` |
+
