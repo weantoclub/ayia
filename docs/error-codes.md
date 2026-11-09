@@ -68,3 +68,27 @@ CLI 参数与配置错误文本（非报告 `code`）：`Unknown option "<name>"
 | `REDIRECT_HASH_MISMATCH` | 目标内容与清单哈希不一致 | 核对是否被编辑；必要时刷新清单并复核 |
 | `REDIRECT_UNSAFE_TARGET` | 重定向目标不在安全 `content/` 路径内 | 删除非法条目并重新生成重定向表 |
 
+## 4. 索引与完整性（M5）
+
+| Code | 触发条件 | 处理建议 |
+| --- | --- | --- |
+| `INDEX_MISSING` | `index --check` 找不到已存基线 | 运行 `node src/cli/cli.mjs index` 生成基线 |
+| `INDEX_FILE_ADDED` | 当前语料出现基线未记录的文件 | 确认属于本次新增后运行 `index` 更新基线 |
+| `INDEX_FILE_REMOVED` | 基线记录的文件已不存在 | 确认是否误删；归档文件不应直接删除 |
+| `INDEX_FILE_MODIFIED` | 文档全文 SHA-256 变化 | 核对 diff；若是校验和刷新，确认正文未变后更新索引 |
+| `INDEX_METADATA_INVALID` | 索引构建时 front matter 解析失败 | 按第 1、2 节修复 front matter |
+| `CHECK_FAILED` | 字符串形式或未分类检查失败的兜底 code | 读取 `message` 与 `check` 字段定位具体检查项 |
+| `LEGACY_FILE_REMAINING` | 根目录仍有未迁移 `.md`（警告） | 运行 `migrate --dry-run` 检查计划后执行迁移；`--strict` 下会失败 |
+
+## 5. 历史文件名与基线诊断（M1）
+
+`scripts/inventory/core.mjs` 与 `tests/migrate-content.test.mjs` 中还会出现以下文件名/基线诊断码：`FILENAME_EMPTY`、`FILENAME_NOT_MARKDOWN`、`FILENAME_PATH_COMPONENT`、`FILENAME_UNBALANCED_LEADING_BRACE`、`FILENAME_NO_KICKER_SEPARATOR`、`FILENAME_ASCII_COLON`、`FILENAME_SOURCE_CONTAINS_COLON`、`FILENAME_SOURCE_EMPTY`、`FILENAME_TOPIC_EMPTY`、`FILENAME_TOPIC_TOO_LONG`、`FILENAME_CONTROL_CHAR`、`FILENAME_SURROUNDING_WHITESPACE`、`FILENAME_YEAR_UNEXPECTED`、`FILENAME_PATTERN_MISMATCH`、`FILENAME_TITLE_MISMATCH`、`FILENAME_RECOVERED`、`FILENAME_SURROUNDING_WHITESPACE`、`TITLE_MISSING`、`TITLE_TOO_LONG`、`TITLE_PROMO_DELIMITER_MISSING`、`PROMO_HEADER_MISSING`、`HEADLINE_BLOCK_MISSING`、`DIGEST_SECTION_MISSING`、`CONTENT_EMPTY`、`FILE_EMPTY`、`MIXED_LINE_ENDINGS`、`CRLF_LINE_ENDINGS`、`PARSE_FAILED`。这些码用于解释原始文件为何被判定为需清洗或无法自动迁移；按 `message` 定位文件后参考 [migration-guide.md](migration-guide.md) 处理。
+
+## 6. 标准排查流程
+
+1. **定位范围**：运行 `node src/cli/cli.mjs report --strict --format=json --out=reports/debug.json`，从 `checks` 中找出 `ok: false` 的项。
+2. **优先修复元数据**：`CHECKSUM_MISMATCH`、front matter 解析错误先运行 `node src/cli/cli.mjs fix-frontmatter --dry-run`，确认差异后执行 `fix-frontmatter`。
+3. **再处理迁移/重定向**：根目录残留文件或重定向异常时运行 `node src/cli/cli.mjs migrate --dry-run`，核对计划与 `config/path-redirects.json` 后再应用。
+4. **重建索引**：内容稳定后运行 `node src/cli/cli.mjs index`，再以 `index --check --strict` 复查无漂移。
+5. **回归验证**：运行 `npm test` 与 `node src/cli/cli.mjs report --strict`，确认退出码为 `0`。
+6. **仍无法恢复**：从 git 恢复 `config/path-redirects.json` 与出错文章（勿使用 `git reset` / `git checkout` 覆盖他人提交），按 [migration-guide.md](migration-guide.md) 的回滚流程在沙箱 `--root` 中演练后再应用。
