@@ -27,3 +27,21 @@ CLI 参数与配置错误文本（非报告 `code`）：`Unknown option "<name>"
 | `INVALID_FRONT_MATTER_KEY:<key>` | 序列化时键名不匹配 `[A-Za-z_][A-Za-z0-9_]*` | 删除未知/非法字段 |
 | `EMPTY_DOCUMENT` | 文档为空或全空白 | 移除空文件，或补齐正文后重新运行 `fix-frontmatter` |
 
+## 2. Schema 与元数据校验（M3）
+
+| Code | 字段 / 触发条件 | 处理建议 |
+| --- | --- | --- |
+| `INVALID_CONTENT_SCHEMA` | `config/content.schema.json` 缺少 `type: object` 或 `required` | 恢复 schema 文件至版本化内容 |
+| `METADATA_NOT_OBJECT` | front matter 解析结果不是对象 | 检查分隔符与键值行 |
+| `MISSING_FIELD` | 缺少七个必填字段之一或为空 | 补齐 `title`、`source`、`theme`、`published_at`、`risk_notice`、`status`、`checksum` |
+| `UNKNOWN_FIELD` | 出现 schema 未定义字段 | 删除额外字段；`additionalProperties: false` |
+| `FIELD_TYPE_INVALID` | 字段非字符串 | 所有元数据值必须以字符串形式书写 |
+| `FIELD_EMPTY` | 低于 `minLength` | 填写非空值；`risk_notice` 按规范模板填写 |
+| `FIELD_TOO_LONG` | 超过 `maxLength`（`title` 200、`source` 80、`risk_notice` 300） | 精简文本，不削弱风险提示四要素 |
+| `FIELD_PATTERN_INVALID` | 不满足首尾非空白、日期格式或校验和正则 | 检查前后空格、引号转义与 64 位小写十六进制 |
+| `FIELD_ENUM_INVALID` | `theme` 或 `status` 不在枚举内 | 使用允许的 `plan/odds/platform/fast3/analysis/other` 与 `archived/review/approved/rejected` |
+| `INVALID_DATE` | `published_at` 不是真实公历日期（如 `2026-02-30`） | 由 slug 哈希推导或填写合法日期，年份 1900–2100 |
+| `CHECKSUM_MISMATCH` | `checksum` 与归一化正文 SHA-256 不一致 | 运行 `node src/cli/cli.mjs fix-frontmatter` 刷新 |
+| `INVALID_SLUG` | slug 含非法字符或缺少字母数字 | 按命名规范重命名文件并同步重定向 |
+| `DUPLICATE_SLUG` | 两个文件路径对应同一 slug | 为冲突文件分配唯一 8 位哈希后缀，避免覆盖归档 |
+
