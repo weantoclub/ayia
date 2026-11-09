@@ -27,3 +27,23 @@ M1–M3 脚本保留用于回溯历史阶段结果；日常校验、迁移与索
 | `node scripts/validate-content/cli.mjs summary` | `node src/cli/cli.mjs report --format=text` | 输出包含统计与错误/警告明细 |
 | （无对应命令） | `node src/cli/cli.mjs index --check --strict` | 新增规范内容索引漂移检测 |
 
+## 3. 配置迁移
+
+旧的硬编码路径由 `config/cli.yaml` 统一管理（扁平 `key: value` YAML 子集，不支持嵌套结构、数组或行内注释）：
+
+```yaml
+default_command: "report"
+defaults.root: "."
+defaults.report_dir: "reports"
+defaults.schema: "config/content.schema.json"
+defaults.redirects: "config/path-redirects.json"
+defaults.manifest: "config/content-manifest.json"
+defaults.index: "reports/content-index.json"
+strict.max_errors: "0"
+strict.fail_on_warnings: "true"
+ci.report_filename: "ci-report.json"
+ci.strict: "true"
+```
+
+优先级为 CLI 选项 > 配置文件 > 内置默认值。CI 中建议显式传入 `--strict`，避免依赖配置默认值变化；详细选项见 [usage.md](usage.md)。
+
