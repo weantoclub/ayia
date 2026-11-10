@@ -47,3 +47,21 @@ ci.strict: "true"
 
 优先级为 CLI 选项 > 配置文件 > 内置默认值。CI 中建议显式传入 `--strict`，避免依赖配置默认值变化；详细选项见 [usage.md](usage.md)。
 
+## 4. 批量迁移标准流程
+
+执行前确保工作树干净、已备份 `config/path-redirects.json` 与 `config/content-manifest.json`，且没有并发编辑。
+
+```bash
+# 1. 基线盘点（M1）：确认清单与工作树一致
+npm run inventory:summary
+npm run inventory:check
+
+# 2. 演练迁移计划：只输出检查结果，不写文件
+node src/cli/cli.mjs migrate --dry-run --format=json --out=reports/migrate-plan.json
+
+# 3. 审查计划中的 planned / skipped / errors 与重定向差异
+#    若出现 DESTINATION_COLLISION、REDIRECT_TARGET_CONFLICT 等，参见 error-codes.md
+
+# 4. 应用迁移（写入规范目录与 config/path-redirects.json）
+node src/cli/cli.mjs migrate --strict
+
