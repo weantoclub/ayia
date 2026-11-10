@@ -65,3 +65,28 @@ node src/cli/cli.mjs migrate --dry-run --format=json --out=reports/migrate-plan.
 # 4. 应用迁移（写入规范目录与 config/path-redirects.json）
 node src/cli/cli.mjs migrate --strict
 
+# 5. 注入或刷新 front matter（先预览后应用）
+node src/cli/cli.mjs fix-frontmatter --dry-run
+node src/cli/cli.mjs fix-frontmatter
+
+# 6. 全量校验 + 生成/更新索引
+node src/cli/cli.mjs validate --strict
+node src/cli/cli.mjs report --strict
+node src/cli/cli.mjs index
+node src/cli/cli.mjs index --check --strict
+
+# 7. 回归单元测试
+npm test
+```
+
+### 沙箱演练
+
+对所有破坏性操作，推荐先在独立目录演练，避免污染主工作树：
+
+```bash
+node src/cli/cli.mjs migrate --root=/tmp/ayia-sandbox --dry-run --strict
+node src/cli/cli.mjs report --root=/tmp/ayia-sandbox --strict --format=markdown
+```
+
+`--root` 指定语料根目录；必要时用 `--config`、`--schema`、`--redirects`、`--manifest` 指向沙箱内的对应文件。
+
