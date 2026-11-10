@@ -90,3 +90,26 @@ node src/cli/cli.mjs report --root=/tmp/ayia-sandbox --strict --format=markdown
 
 `--root` 指定语料根目录；必要时用 `--config`、`--schema`、`--redirects`、`--manifest` 指向沙箱内的对应文件。
 
+## 5. 迁移后的目录与元数据变化
+
+- 规范路径：`content/<year>/<theme>/<source-group>/<slug>.md`，`slug` 带 8 位小写十六进制后缀，保证全库唯一。
+- 旧路径映射写入 `config/path-redirects.json`（`schemaVersion: 2.0.0`）；任何旧路径访问都应通过映射表解析，不得直接删除条目。
+- 每篇文章具备七个必填 front matter 字段，`risk_notice` 使用统一风险提示，`status` 默认 `archived`，`checksum` 与正文归一化 SHA-256 绑定。
+- `reports/content-index.json` 记录每篇文档的全文 SHA-256，用于检测未授权的正文改动。
+
+## 6. 回滚与恢复
+
+统一 CLI 不会自动删除已迁移文件；回滚需要人工按报告与重定向表执行：
+
+1. 停止后续迁移与索引更新，保留 `reports/` 下的 JSON 报告作为审计证据。
+2. 用版本控制恢复 `config/path-redirects.json` 与 `config/content-manifest.json` 到迁移前版本（不要使用会丢弃他人提交的 `git reset` / `git checkout`）。
+3. 按 `path-redirects.json` 中的 `旧路径 -> 规范路径` 反向核对，将需要回退的文件复制回旧路径，并确认没有覆盖现存文件。
+4. 重新运行 `npm run inventory:check` 与 `node src/cli/cli.mjs report --strict`，确认清单与重定向回到一致状态。
+5. 若仅 front matter 需要回退，先运行 `fix-frontmatter --dry-run` 查看差异，再按版本化原文恢复后刷新 `checksum`。
+
+## 7. 常见问题
+
+- **迁移后 `LEGACY_FILE_REMAINING` 仍存在**：根目录有脚本未识别的 `.md` 文件；按 `error-codes.md` 中 `INVALID_LEGACY_METADATA` 处理命名后再迁移。
+- **索引检查报 `INDEX_FILE_MODIFIED` 但正文未改**：通常是 `fix-frontmatter` 刷新了 `checksum`，全文哈希随之变化；确认 diff 后运行 `index` 更新基线。
+- **strict 模式失败而普通模式通过**：存在警告（如 `LEGACY_FILE_REMAINING`）；`config/cli.yaml` 中 `ci.strict: true` 使 `validate` / `report` 默认严格，需清理警告来源或显式 `--strict=false`。
+- **历史脚本与统一 CLI 结论不一致**：历史脚本读取的是 M1/M2/M3 快照逻辑，统一 CLI 以 `config/content.schema.json` 与 `config/path-redirects.json` 为准；以统一 CLI 报告为准并更新过期的配置文件。
